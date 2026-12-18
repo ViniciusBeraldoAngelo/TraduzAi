@@ -1,0 +1,12 @@
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// Em desenvolvimento, /api é repassado para o back-end Spring Boot.
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      '/api': process.env.VITE_API_PROXY ?? 'http://localhost:8080',
+    },
+  },
+})
