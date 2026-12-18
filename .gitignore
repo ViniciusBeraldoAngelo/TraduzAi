@@ -8,6 +8,7 @@ backend/target/
 # Front-end (Node)
 node_modules/
 frontend/dist/
+frontend/dist-prototype/
 
 # Logs
 *.log

@@ -5,6 +5,7 @@ import { Layout } from './components/Layout'
 import { ArticlePage } from './pages/ArticlePage'
 import { FeedPage } from './pages/FeedPage'
 import { NewArticlePage } from './pages/NewArticlePage'
+import { PracticePrototype } from './practice/PracticePrototype'
 import { SettingsPage } from './pages/SettingsPage'
 
 export default function App() {
@@ -46,6 +47,7 @@ export default function App() {
             }
           />
           <Route path="configuracoes" element={<SettingsPage />} />
+          <Route path="prototipo/pratica" element={<PracticePrototype />} />
           <Route
             path="*"
             element={<ComingSoon title="Página não encontrada" description="Esse endereço não existe." phase="404" />}

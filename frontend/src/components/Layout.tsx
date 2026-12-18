@@ -1,14 +1,19 @@
 import { NavLink, Outlet } from 'react-router'
 
-const links = [
-  { to: '/', label: 'Feed', end: true },
-  { to: '/historico', label: 'Histórico' },
-  { to: '/vocabulario', label: 'Vocabulário' },
-  { to: '/estatisticas', label: 'Estatísticas' },
-  { to: '/configuracoes', label: 'Configurações' },
+import { useI18n } from '../i18n/context'
+import type { MessageKey } from '../i18n/messages'
+import { Preferences } from './Preferences'
+
+const links: { to: string; label: MessageKey; end?: boolean }[] = [
+  { to: '/', label: 'nav.feed', end: true },
+  { to: '/historico', label: 'nav.history' },
+  { to: '/vocabulario', label: 'nav.vocabulary' },
+  { to: '/estatisticas', label: 'nav.stats' },
+  { to: '/configuracoes', label: 'nav.settings' },
 ]
 
 export function Layout() {
+  const { t } = useI18n()
   return (
     <div className="app">
       <header className="topbar">
@@ -23,10 +28,11 @@ export function Layout() {
               end={link.end}
               className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
             >
-              {link.label}
+              {t(link.label)}
             </NavLink>
           ))}
         </nav>
+        <Preferences />
       </header>
       <main className="content">
         <Outlet />
