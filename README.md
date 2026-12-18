@@ -10,7 +10,8 @@ Aplicação para praticar inglês traduzindo **notícias reais** nos dois sentid
 |---|---|
 | ✅ | Temas de interesse que filtram o feed |
 | ✅ | Cadastro de fontes (feeds RSS/Atom e texto colado) |
-| ⏳ | Busca automática de notícias pelos feeds |
+| ✅ | Busca automática de notícias pelos feeds (RSS e Atom), com texto completo quando a fonte entrega |
+| ✅ | Feed por tema, leitura do artigo em parágrafos e colagem de artigos ou do texto completo |
 | ⏳ | Prática EN→PT e PT→EN, por parágrafo ou artigo inteiro |
 | ⏳ | Correção por IA (Gemini): nota 0–10, erros, versão sugerida, vocabulário |
 | ⏳ | Modo ajuda: tradução da palavra ao passar o mouse |
@@ -29,6 +30,15 @@ frontend (React + Vite + TS)  ──/api──►  backend (Spring Boot 4, Java 
 - **IA atrás de interface:** o provedor de IA pode ser trocado sem mexer no restante.
 - **Cache de tudo que vem da IA:** traduções e glossários ficam no banco e só são gerados uma vez por parágrafo.
 - **Banco versionado com Flyway:** `backend/src/main/resources/db/migration`.
+
+## Busca de notícias
+
+- A cada 5 minutos, o app busca as fontes ativas cujo intervalo (padrão de 3 horas) já passou. Também dá para buscar na hora pelo feed ou pela tela de configurações.
+- Cada busca lê até 20 itens por fonte e ignora artigos que já existem (pelo link).
+- Se o item traz o corpo do artigo, ele é dividido em parágrafos (legendas, imagens e rodapés ficam de fora). Se traz só o resumo, o artigo entra como "Só resumo" e o texto completo pode ser colado depois.
+- Uma falha em uma fonte é registrada e não afeta as outras.
+- Todo dia às 3h30, artigos buscados há mais de 30 dias são apagados. Os colados manualmente ficam, e o histórico de prática guarda uma cópia do texto.
+- Para desligar as tarefas automáticas: `INGESTION_ENABLED=false`.
 
 ## Como rodar
 
@@ -65,7 +75,7 @@ cd backend && mvn verify
 cd frontend && npm run build && npm run lint
 ```
 
-## API (fase 1)
+## API
 
 | Método | Rota | Descrição |
 |---|---|---|
@@ -74,6 +84,12 @@ cd frontend && npm run build && npm run lint
 | GET | `/api/sources` | Lista as fontes |
 | POST | `/api/sources` | Cadastra uma fonte (feed RSS ou Atom) |
 | PATCH | `/api/sources/{id}` | Atualiza uma fonte (ex.: ativar ou desativar) |
+| POST | `/api/sources/{id}/fetch` | Busca agora as notícias de uma fonte |
+| POST | `/api/sources/fetch` | Busca agora todas as fontes ativas |
+| GET | `/api/articles?topicId=&page=&size=` | Feed (sem `topicId`, usa os temas selecionados) |
+| GET | `/api/articles/{id}` | Artigo com os parágrafos |
+| POST | `/api/articles/manual` | Cria um artigo a partir de um texto colado |
+| PUT | `/api/articles/{id}/content` | Cola o texto completo de um artigo que só tinha resumo |
 
 Os erros seguem o formato ProblemDetail (RFC 9457).
 
@@ -93,7 +109,7 @@ Cada artigo guarda o autor e o link do original, para dar a atribuição que as 
 ## Roadmap
 
 1. ✅ Estrutura, banco, temas e fontes
-2. Busca de notícias e feed
+2. ✅ Busca de notícias e feed
 3. Prática com IA, modo ajuda e histórico
 4. Vocabulário e estatísticas
 5. Deploy

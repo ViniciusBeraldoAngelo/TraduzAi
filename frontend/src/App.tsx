@@ -2,6 +2,9 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 
 import { ComingSoon } from './components/ComingSoon'
 import { Layout } from './components/Layout'
+import { ArticlePage } from './pages/ArticlePage'
+import { FeedPage } from './pages/FeedPage'
+import { NewArticlePage } from './pages/NewArticlePage'
 import { SettingsPage } from './pages/SettingsPage'
 
 export default function App() {
@@ -9,26 +12,9 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route
-            index
-            element={
-              <ComingSoon
-                title="Feed"
-                description="Notícias dos seus temas, vindas do Global Voices, do The Conversation, do HLTV e de textos colados."
-                phase="Fase 2: busca de notícias"
-              />
-            }
-          />
-          <Route
-            path="artigos/:id"
-            element={
-              <ComingSoon
-                title="Prática"
-                description="Leitura do artigo, tradução EN→PT ou PT→EN, modo ajuda e correção pela IA."
-                phase="Fase 3: prática com IA"
-              />
-            }
-          />
+          <Route index element={<FeedPage />} />
+          <Route path="artigos/novo" element={<NewArticlePage />} />
+          <Route path="artigos/:id" element={<ArticlePage />} />
           <Route
             path="historico"
             element={

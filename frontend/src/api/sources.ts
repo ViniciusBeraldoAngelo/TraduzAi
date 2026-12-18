@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { CreateSourceInput, Source, UpdateSourceInput } from './types'
+import type { CreateSourceInput, IngestionResult, Source, UpdateSourceInput } from './types'
 
 export const listSources = () => api<Source[]>('/sources')
 
@@ -8,3 +8,7 @@ export const createSource = (input: CreateSourceInput) =>
 
 export const updateSource = (id: number, input: UpdateSourceInput) =>
   api<Source>(`/sources/${id}`, { method: 'PATCH', body: JSON.stringify(input) })
+
+export const fetchSource = (id: number) => api<IngestionResult>(`/sources/${id}/fetch`, { method: 'POST' })
+
+export const fetchAllSources = () => api<IngestionResult[]>('/sources/fetch', { method: 'POST' })

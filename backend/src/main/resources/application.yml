@@ -33,3 +33,9 @@ traduzai:
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-flash-latest}
+  ingestion:
+    enabled: ${INGESTION_ENABLED:true}
+    initial-delay: PT20S
+    check-interval: PT5M
+    retention-days: 30
+    cleanup-cron: "0 30 3 * * *"

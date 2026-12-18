@@ -1,19 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 
-import { createSource, listSources, updateSource } from '../api/sources'
+import { createSource, fetchSource, listSources, updateSource } from '../api/sources'
 import { listTopics } from '../api/topics'
 import type { Source, SourceType, Topic } from '../api/types'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { formatDate } from '../utils/format'
 
 const typeLabel: Record<SourceType, string> = {
   RSS: 'RSS/Atom',
   MANUAL: 'Texto colado',
-}
-
-function formatDate(value: string | null) {
-  if (!value) return 'Nunca'
-  return new Date(value).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 }
 
 export function SourcesSection() {
@@ -27,6 +23,8 @@ export function SourcesSection() {
   const [topicId, setTopicId] = useState('')
   const [creating, setCreating] = useState(false)
   const [formError, setFormError] = useState<unknown>(null)
+  const [fetchingId, setFetchingId] = useState<number | null>(null)
+  const [fetchStatus, setFetchStatus] = useState<Record<number, string>>({})
 
   useEffect(() => {
     Promise.all([listSources(), listTopics()])
@@ -45,6 +43,25 @@ export function SourcesSection() {
       setSources((current) => current.map((s) => (s.id === updated.id ? updated : s)))
     } catch (e) {
       setError(e)
+    }
+  }
+
+  const fetchNow = async (source: Source) => {
+    setFetchingId(source.id)
+    setError(null)
+    try {
+      const result = await fetchSource(source.id)
+      setFetchStatus((current) => ({
+        ...current,
+        [source.id]: result.success
+          ? `${result.articlesCreated} novo(s) de ${result.itemsFound}`
+          : `Falhou: ${result.error}`,
+      }))
+      setSources(await listSources())
+    } catch (e) {
+      setError(e)
+    } finally {
+      setFetchingId(null)
     }
   }
 
@@ -91,6 +108,7 @@ export function SourcesSection() {
                 <th>Tema</th>
                 <th>Última busca</th>
                 <th>Ativa</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
@@ -99,7 +117,7 @@ export function SourcesSection() {
                   <td>{source.name}</td>
                   <td>{typeLabel[source.type]}</td>
                   <td>{source.topicName ?? '—'}</td>
-                  <td>{source.type === 'MANUAL' ? '—' : formatDate(source.lastFetchedAt)}</td>
+                  <td>{source.type === 'MANUAL' ? '—' : formatDate(source.lastFetchedAt, true) || 'Nunca'}</td>
                   <td>
                     {source.type === 'MANUAL' ? (
                       '—'
@@ -110,6 +128,21 @@ export function SourcesSection() {
                         onChange={() => toggleActive(source)}
                         aria-label={`Ativar ou desativar ${source.name}`}
                       />
+                    )}
+                  </td>
+                  <td className="row-action">
+                    {source.type !== 'MANUAL' && (
+                      <>
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => fetchNow(source)}
+                          disabled={fetchingId !== null}
+                        >
+                          {fetchingId === source.id ? 'Buscando...' : 'Buscar'}
+                        </button>
+                        {fetchStatus[source.id] && <span className="row-status">{fetchStatus[source.id]}</span>}
+                      </>
                     )}
                   </td>
                 </tr>

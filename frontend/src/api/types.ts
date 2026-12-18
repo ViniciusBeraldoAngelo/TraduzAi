@@ -42,3 +42,54 @@ export interface ApiProblem {
   detail?: string
   fields?: Record<string, string>
 }
+
+export type ContentLevel = 'FULL' | 'SUMMARY'
+
+export interface Page<T> {
+  content: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+export interface ArticleSummary {
+  id: number
+  title: string
+  author: string | null
+  summary: string | null
+  externalUrl: string | null
+  sourceName: string
+  topicId: number
+  topicName: string
+  contentLevel: ContentLevel
+  publishedAt: string | null
+}
+
+export interface Paragraph {
+  id: number
+  position: number
+  text: string
+}
+
+export interface ArticleDetail extends ArticleSummary {
+  fetchedAt: string
+  paragraphs: Paragraph[]
+}
+
+export interface ManualArticleInput {
+  title: string
+  author?: string
+  url?: string
+  topicId: number
+  text: string
+}
+
+export interface IngestionResult {
+  sourceId: number
+  sourceName: string
+  success: boolean
+  itemsFound: number
+  articlesCreated: number
+  error: string | null
+}
