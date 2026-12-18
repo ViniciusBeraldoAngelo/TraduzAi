@@ -15,7 +15,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** Uma fonte de notícias cadastrada (uma seção do Guardian, um feed RSS...). */
+/** Uma fonte de notícias cadastrada (um feed RSS/Atom ou o texto colado). */
 @Entity
 @Table(name = "news_source")
 public class NewsSource {
@@ -34,9 +34,6 @@ public class NewsSource {
     @Column(length = 500)
     private String endpoint;
 
-    @Column(name = "external_section", length = 100)
-    private String externalSection;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "topic_id")
     private Topic topic;
@@ -53,12 +50,10 @@ public class NewsSource {
     protected NewsSource() {
     }
 
-    public NewsSource(String name, SourceType type, String endpoint, String externalSection,
-                      Topic topic, int fetchIntervalMin) {
+    public NewsSource(String name, SourceType type, String endpoint, Topic topic, int fetchIntervalMin) {
         this.name = name;
         this.type = type;
         this.endpoint = endpoint;
-        this.externalSection = externalSection;
         this.topic = topic;
         this.fetchIntervalMin = fetchIntervalMin;
     }
@@ -85,14 +80,6 @@ public class NewsSource {
 
     public void setEndpoint(String endpoint) {
         this.endpoint = endpoint;
-    }
-
-    public String getExternalSection() {
-        return externalSection;
-    }
-
-    public void setExternalSection(String externalSection) {
-        this.externalSection = externalSection;
     }
 
     public Topic getTopic() {

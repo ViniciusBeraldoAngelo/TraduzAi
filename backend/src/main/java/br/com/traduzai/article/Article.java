@@ -43,6 +43,10 @@ public class Article {
     @Column(nullable = false, length = 500)
     private String title;
 
+    /** Autor(es) do texto original: as licenças Creative Commons exigem atribuição. */
+    @Column(length = 300)
+    private String author;
+
     @Column(columnDefinition = "text")
     private String summary;
 
@@ -64,11 +68,12 @@ public class Article {
     }
 
     public Article(NewsSource source, Topic topic, String externalUrl, String title,
-                   String summary, Instant publishedAt) {
+                   String author, String summary, Instant publishedAt) {
         this.source = source;
         this.topic = topic;
         this.externalUrl = externalUrl;
         this.title = title;
+        this.author = author;
         this.summary = summary;
         this.publishedAt = publishedAt;
         this.contentLevel = ContentLevel.SUMMARY;
@@ -104,6 +109,10 @@ public class Article {
 
     public String getTitle() {
         return title;
+    }
+
+    public String getAuthor() {
+        return author;
     }
 
     public String getSummary() {

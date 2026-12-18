@@ -46,7 +46,6 @@ public class NewsSourceService {
                 request.name().trim(),
                 request.type(),
                 blankToNull(request.endpoint()),
-                blankToNull(request.externalSection()),
                 topic,
                 interval);
 
@@ -63,9 +62,6 @@ public class NewsSourceService {
         }
         if (request.endpoint() != null) {
             source.setEndpoint(blankToNull(request.endpoint()));
-        }
-        if (request.externalSection() != null) {
-            source.setExternalSection(blankToNull(request.externalSection()));
         }
         if (request.topicId() != null) {
             source.setTopic(topicService.getEntity(request.topicId()));
@@ -89,20 +85,11 @@ public class NewsSourceService {
 
     /** Mesmas regras das constraints do banco, com mensagens claras para a API. */
     static void validateRules(NewsSource source) {
-        switch (source.getType()) {
-            case RSS -> {
-                if (source.getEndpoint() == null || !isHttpUrl(source.getEndpoint())) {
-                    throw new BusinessRuleException("Fontes RSS precisam de um endpoint http(s) válido");
-                }
-            }
-            case GUARDIAN -> {
-                if (source.getExternalSection() == null) {
-                    throw new BusinessRuleException("Fontes do Guardian precisam da seção (externalSection)");
-                }
-            }
-            case MANUAL -> {
-                return;
-            }
+        if (source.getType() == SourceType.MANUAL) {
+            return;
+        }
+        if (source.getEndpoint() == null || !isHttpUrl(source.getEndpoint())) {
+            throw new BusinessRuleException("Fontes RSS precisam de um endpoint http(s) válido");
         }
         if (source.getTopic() == null) {
             throw new BusinessRuleException("Informe o tema (topicId) da fonte");

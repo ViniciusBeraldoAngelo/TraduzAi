@@ -36,7 +36,7 @@ class NewsSourceServiceTest {
     @Test
     void createsRssSourceWithDefaultInterval() {
         SourceResponse created = service.create(new CreateSourceRequest(
-                " HLTV ", SourceType.RSS, "https://www.hltv.org/rss/news", null, 8L, null));
+                " HLTV ", SourceType.RSS, "https://www.hltv.org/rss/news", 8L, null));
 
         assertThat(created.name()).isEqualTo("HLTV");
         assertThat(created.topicName()).isEqualTo("E-sports");
@@ -45,26 +45,35 @@ class NewsSourceServiceTest {
     }
 
     @Test
+    void acceptsAtomFeedAsRssSource() {
+        SourceResponse created = service.create(new CreateSourceRequest(
+                "The Conversation", SourceType.RSS, "https://theconversation.com/us/articles.atom", 8L, 60));
+
+        assertThat(created.endpoint()).endsWith(".atom");
+        assertThat(created.fetchIntervalMin()).isEqualTo(60);
+    }
+
+    @Test
     void rejectsRssWithoutValidUrl() {
         assertThatThrownBy(() -> service.create(new CreateSourceRequest(
-                "Feed", SourceType.RSS, "not a url", null, 8L, null)))
+                "Feed", SourceType.RSS, "not a url", 8L, null)))
                 .isInstanceOf(BusinessRuleException.class);
 
         verify(repository, never()).save(any());
     }
 
     @Test
-    void rejectsGuardianWithoutSection() {
+    void rejectsRssWithoutEndpoint() {
         assertThatThrownBy(() -> service.create(new CreateSourceRequest(
-                "Guardian", SourceType.GUARDIAN, null, "  ", 8L, null)))
+                "Feed", SourceType.RSS, "   ", 8L, null)))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("externalSection");
+                .hasMessageContaining("endpoint");
     }
 
     @Test
-    void rejectsNonManualSourceWithoutTopic() {
+    void rejectsRssSourceWithoutTopic() {
         assertThatThrownBy(() -> service.create(new CreateSourceRequest(
-                "Guardian", SourceType.GUARDIAN, null, "technology", null, null)))
+                "Feed", SourceType.RSS, "https://globalvoices.org/feed/", null, null)))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("topicId");
     }
@@ -72,7 +81,7 @@ class NewsSourceServiceTest {
     @Test
     void rejectsCreatingAnotherManualSource() {
         assertThatThrownBy(() -> service.create(new CreateSourceRequest(
-                "Outra", SourceType.MANUAL, null, null, null, null)))
+                "Outra", SourceType.MANUAL, null, null, null)))
                 .isInstanceOf(BusinessRuleException.class);
     }
 }

@@ -14,7 +14,7 @@ export default function App() {
             element={
               <ComingSoon
                 title="Feed"
-                description="Notícias dos seus temas, vindas do Guardian, do HLTV e de textos colados."
+                description="Notícias dos seus temas, vindas do Global Voices, do The Conversation, do HLTV e de textos colados."
                 phase="Fase 2: busca de notícias"
               />
             }

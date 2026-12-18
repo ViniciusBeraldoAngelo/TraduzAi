@@ -34,7 +34,7 @@ public class NewsSourceController {
     }
 
     @PostMapping
-    @Operation(summary = "Cadastra uma nova fonte (RSS ou seção do Guardian)")
+    @Operation(summary = "Cadastra uma nova fonte (feed RSS ou Atom)")
     public ResponseEntity<SourceResponse> create(@Valid @RequestBody CreateSourceRequest request) {
         SourceResponse created = sourceService.create(request);
         return ResponseEntity.created(URI.create("/api/sources/" + created.id())).body(created);

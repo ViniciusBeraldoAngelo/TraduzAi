@@ -7,8 +7,7 @@ import type { Source, SourceType, Topic } from '../api/types'
 import { ErrorMessage } from '../components/ErrorMessage'
 
 const typeLabel: Record<SourceType, string> = {
-  GUARDIAN: 'Guardian (API)',
-  RSS: 'RSS',
+  RSS: 'RSS/Atom',
   MANUAL: 'Texto colado',
 }
 
@@ -121,7 +120,7 @@ export function SourcesSection() {
       )}
       <ErrorMessage error={error} />
 
-      <h3>Adicionar feed RSS</h3>
+      <h3>Adicionar feed RSS ou Atom</h3>
       <form className="form-row" onSubmit={addRssSource} noValidate>
         <input placeholder="Nome (ex.: HLTV)" value={name} onChange={(e) => setName(e.target.value)} />
         <input

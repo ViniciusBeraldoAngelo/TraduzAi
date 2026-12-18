@@ -9,8 +9,8 @@ Aplicação para praticar inglês traduzindo **notícias reais** nos dois sentid
 | Status | Funcionalidade |
 |---|---|
 | ✅ | Temas de interesse que filtram o feed |
-| ✅ | Cadastro de fontes (seções do Guardian, feeds RSS, texto colado) |
-| ⏳ | Busca automática de notícias (Guardian API + RSS) |
+| ✅ | Cadastro de fontes (feeds RSS/Atom e texto colado) |
+| ⏳ | Busca automática de notícias pelos feeds |
 | ⏳ | Prática EN→PT e PT→EN, por parágrafo ou artigo inteiro |
 | ⏳ | Correção por IA (Gemini): nota 0–10, erros, versão sugerida, vocabulário |
 | ⏳ | Modo ajuda: tradução da palavra ao passar o mouse |
@@ -21,7 +21,7 @@ Aplicação para praticar inglês traduzindo **notícias reais** nos dois sentid
 ```
 frontend (React + Vite + TS)  ──/api──►  backend (Spring Boot 4, Java 21)  ──►  PostgreSQL 16
                                               │
-                                              ├── NewsProvider: Guardian API, RSS, texto colado
+                                              ├── NewsProvider: feeds RSS/Atom, texto colado
                                               └── TranslationEvaluator: Gemini
 ```
 
@@ -72,20 +72,23 @@ cd frontend && npm run build && npm run lint
 | GET | `/api/topics` | Lista os temas |
 | PUT | `/api/topics/selection` | Define os temas selecionados |
 | GET | `/api/sources` | Lista as fontes |
-| POST | `/api/sources` | Cadastra uma fonte (RSS ou seção do Guardian) |
+| POST | `/api/sources` | Cadastra uma fonte (feed RSS ou Atom) |
 | PATCH | `/api/sources/{id}` | Atualiza uma fonte (ex.: ativar ou desativar) |
 
 Os erros seguem o formato ProblemDetail (RFC 9457).
 
 ## Fontes de notícias
 
-| Fonte | Tipo | Conteúdo |
-|---|---|---|
-| The Guardian (9 seções) | API | Texto completo |
-| HLTV | RSS | Título e resumo; o texto completo é colado pelo usuário |
-| Texto colado | Manual | O que o usuário colar |
+| Fonte | Formato | Conteúdo | Licença |
+|---|---|---|---|
+| [Global Voices](https://globalvoices.org/feeds/) (8 temas) | RSS | Texto completo | CC BY: permite traduzir, com atribuição |
+| [The Conversation](https://theconversation.com/us/feeds) (5 seções) | Atom | Texto completo | CC BY-ND: prática pessoal; as traduções não são publicadas |
+| HLTV | RSS | Título e resumo; o texto completo é colado pelo usuário | Uso pessoal |
+| Texto colado | Manual | O que o usuário colar | Uso pessoal |
 
-O uso do conteúdo segue os termos de cada fonte. A chave do Guardian é de desenvolvedor, para uso não comercial.
+Cada artigo guarda o autor e o link do original, para dar a atribuição que as licenças pedem.
+
+**Por que não o The Guardian:** os termos da Guardian Open Platform proíbem traduzir o conteúdo e usá-lo com IA, e exigem apagá-lo em até 24 horas. Isso conflita com o propósito do app.
 
 ## Roadmap
 

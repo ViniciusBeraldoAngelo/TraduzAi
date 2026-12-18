@@ -5,14 +5,13 @@ export interface Topic {
   selected: boolean
 }
 
-export type SourceType = 'GUARDIAN' | 'RSS' | 'MANUAL'
+export type SourceType = 'RSS' | 'MANUAL'
 
 export interface Source {
   id: number
   name: string
   type: SourceType
   endpoint: string | null
-  externalSection: string | null
   topicId: number | null
   topicName: string | null
   active: boolean
@@ -24,7 +23,6 @@ export interface CreateSourceInput {
   name: string
   type: Exclude<SourceType, 'MANUAL'>
   endpoint?: string
-  externalSection?: string
   topicId: number
   fetchIntervalMin?: number
 }
@@ -32,7 +30,6 @@ export interface CreateSourceInput {
 export interface UpdateSourceInput {
   name?: string
   endpoint?: string
-  externalSection?: string
   topicId?: number
   active?: boolean
   fetchIntervalMin?: number
