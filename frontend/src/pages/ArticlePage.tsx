@@ -82,10 +82,12 @@ export function ArticlePage() {
 
         {article.contentLevel === 'FULL' ? (
           <>
-            <p className="notice">
-              A prática com tradução e correção pela IA chega na fase 3. Por enquanto, este é o texto que você vai
-              traduzir, dividido em {article.paragraphs.length} parágrafos.
-            </p>
+            <div className="actions start-practice">
+              <Link to={`/artigos/${article.id}/praticar`} className="button primary">
+                Praticar este artigo
+              </Link>
+              <span className="hint">{article.paragraphs.length} parágrafos</span>
+            </div>
             <ol className="paragraphs">
               {article.paragraphs.map((paragraph) => (
                 <li key={paragraph.id}>{paragraph.text}</li>

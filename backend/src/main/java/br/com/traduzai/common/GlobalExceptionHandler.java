@@ -9,6 +9,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import br.com.traduzai.ai.AiException;
+
 /** Converte as exceções da aplicação em respostas no formato RFC 9457 (ProblemDetail). */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -21,6 +23,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessRuleException.class)
     public ProblemDetail handleBusinessRule(BusinessRuleException ex) {
         return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Regra de negócio violada", ex.getMessage());
+    }
+
+    @ExceptionHandler(AiException.class)
+    public ProblemDetail handleAi(AiException ex) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "A IA não conseguiu responder", ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

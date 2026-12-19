@@ -2,13 +2,14 @@ import { useState } from 'react'
 
 import { useI18n } from '../i18n/context'
 import type { MessageKey } from '../i18n/messages'
-import type { Attempt, PracticeError } from './types'
+import type { Attempt, GlossaryEntry, PracticeError } from './types'
 
 interface CorrectionViewProps {
   attempt: Attempt
   previousScores: number[]
   savedWords: Set<string>
-  onSaveWord: (term: string) => void
+  /** Termos já salvos, em minúsculas. */
+  onSaveWord: (entry: GlossaryEntry) => void
   onRetry: () => void
 }
 
@@ -129,10 +130,10 @@ export function CorrectionView({ attempt, previousScores, savedWords, onSaveWord
                 <button
                   type="button"
                   className="link-button"
-                  disabled={savedWords.has(word.term)}
-                  onClick={() => onSaveWord(word.term)}
+                  disabled={savedWords.has(word.term.toLowerCase())}
+                  onClick={() => onSaveWord(word)}
                 >
-                  {savedWords.has(word.term) ? t('practice.wordSaved') : t('practice.saveWord')}
+                  {savedWords.has(word.term.toLowerCase()) ? t('practice.wordSaved') : t('practice.saveWord')}
                 </button>
               </li>
             ))}

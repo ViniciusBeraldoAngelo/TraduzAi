@@ -5,6 +5,7 @@ import { Layout } from './components/Layout'
 import { ArticlePage } from './pages/ArticlePage'
 import { FeedPage } from './pages/FeedPage'
 import { NewArticlePage } from './pages/NewArticlePage'
+import { PracticePage } from './pages/PracticePage'
 import { PracticePrototype } from './practice/PracticePrototype'
 import { SettingsPage } from './pages/SettingsPage'
 
@@ -16,6 +17,7 @@ export default function App() {
           <Route index element={<FeedPage />} />
           <Route path="artigos/novo" element={<NewArticlePage />} />
           <Route path="artigos/:id" element={<ArticlePage />} />
+          <Route path="artigos/:id/praticar" element={<PracticePage />} />
           <Route
             path="historico"
             element={

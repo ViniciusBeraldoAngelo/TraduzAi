@@ -34,6 +34,8 @@ export interface Correction {
 }
 
 export interface Attempt {
+  /** Id da tentativa no servidor (ausente no protótipo). */
+  id?: number
   text: string
   correction: Correction
 }
