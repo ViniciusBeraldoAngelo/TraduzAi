@@ -1,18 +1,14 @@
 package br.com.traduzai.practice;
 
-import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -30,16 +26,20 @@ import br.com.traduzai.article.Paragraph;
 import br.com.traduzai.article.ParagraphRepository;
 import br.com.traduzai.common.BusinessRuleException;
 import br.com.traduzai.common.NotFoundException;
+import br.com.traduzai.common.PracticeCalendar;
 import br.com.traduzai.practice.PracticeDtos.AttemptResponse;
 import br.com.traduzai.practice.PracticeDtos.DailyGoal;
 import br.com.traduzai.practice.PracticeDtos.DraftResponse;
-import br.com.traduzai.practice.PracticeDtos.ErrorResponse;
 import br.com.traduzai.practice.PracticeDtos.ParagraphGlossary;
 import br.com.traduzai.practice.PracticeDtos.PracticeSessionResponse;
+import br.com.traduzai.practice.PracticeDtos.SaveArticleDraftRequest;
 import br.com.traduzai.practice.PracticeDtos.SaveDraftRequest;
 import br.com.traduzai.practice.PracticeDtos.SessionParagraph;
+import br.com.traduzai.practice.PracticeDtos.SubmitArticleAttemptRequest;
 import br.com.traduzai.practice.PracticeDtos.SubmitAttemptRequest;
 import br.com.traduzai.practice.PracticeDtos.SubmitAttemptResponse;
+import br.com.traduzai.practice.PracticeDtos.WholeArticle;
+import br.com.traduzai.settings.SettingsService;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -59,30 +59,32 @@ public class PracticeService {
     private final GlossaryRepository glossaryRepository;
     private final PracticeAttemptRepository attemptRepository;
     private final PracticeDraftRepository draftRepository;
+    private final ArticleDraftRepository articleDraftRepository;
     private final TranslationEvaluator evaluator;
     private final TransactionTemplate transaction;
     private final JsonMapper json;
-    private final Clock clock;
-    private final ZoneId zone;
-    private final int dailyGoal;
+    private final PracticeCalendar calendar;
+    private final AttemptMapper attemptMapper;
+    private final SettingsService settingsService;
 
     public PracticeService(ArticleRepository articleRepository, ParagraphRepository paragraphRepository,
                            GlossaryRepository glossaryRepository, PracticeAttemptRepository attemptRepository,
-                           PracticeDraftRepository draftRepository, TranslationEvaluator evaluator,
-                           TransactionTemplate transaction, JsonMapper json, Clock clock,
-                           @Value("${traduzai.timezone:America/Sao_Paulo}") String timezone,
-                           @Value("${traduzai.practice.daily-goal:10}") int dailyGoal) {
+                           PracticeDraftRepository draftRepository, ArticleDraftRepository articleDraftRepository,
+                           TranslationEvaluator evaluator,
+                           TransactionTemplate transaction, JsonMapper json, PracticeCalendar calendar,
+                           SettingsService settingsService, AttemptMapper attemptMapper) {
         this.articleRepository = articleRepository;
         this.paragraphRepository = paragraphRepository;
         this.glossaryRepository = glossaryRepository;
         this.attemptRepository = attemptRepository;
         this.draftRepository = draftRepository;
+        this.articleDraftRepository = articleDraftRepository;
         this.evaluator = evaluator;
         this.transaction = transaction;
         this.json = json;
-        this.clock = clock;
-        this.zone = ZoneId.of(timezone);
-        this.dailyGoal = dailyGoal;
+        this.calendar = calendar;
+        this.settingsService = settingsService;
+        this.attemptMapper = attemptMapper;
     }
 
     /** Tudo o que a tela de prática precisa para um artigo num sentido. */
@@ -95,9 +97,12 @@ public class PracticeService {
             Map<Long, PracticeDraft> drafts = draftRepository.findByArticle(articleId, direction).stream()
                     .collect(Collectors.toMap(d -> d.getParagraph().getId(), Function.identity()));
             Map<Long, List<AttemptResponse>> attempts = new HashMap<>();
+            List<AttemptResponse> articleAttempts = new ArrayList<>();
             for (PracticeAttempt attempt : attemptRepository.findSession(articleId, direction)) {
-                if (attempt.getParagraph() != null) {
-                    attempts.computeIfAbsent(attempt.getParagraph().getId(), k -> new ArrayList<>()).add(toResponse(attempt));
+                if (attempt.getUnit() == PracticeUnit.ARTICLE) {
+                    articleAttempts.add(attemptMapper.toResponse(attempt));
+                } else if (attempt.getParagraph() != null) {
+                    attempts.computeIfAbsent(attempt.getParagraph().getId(), k -> new ArrayList<>()).add(attemptMapper.toResponse(attempt));
                 }
             }
 
@@ -109,8 +114,15 @@ public class PracticeService {
                         attempts.getOrDefault(p.getId(), List.of()));
             }).toList();
 
+            ArticleDraft articleDraft = articleDraftRepository.findByArticleIdAndDirection(articleId, direction).orElse(null);
+            WholeArticle wholeArticle = new WholeArticle(
+                    articleDraft == null ? null : articleDraft.getText(),
+                    articleDraft == null ? null : articleDraft.getUpdatedAt(),
+                    articleAttempts);
+
             return new PracticeSessionResponse(article.getId(), article.getTitle(), article.getAuthor(),
-                    article.getSource().getName(), article.getExternalUrl(), direction, paragraphs, dailyGoalNow());
+                    article.getSource().getName(), article.getExternalUrl(), direction, paragraphs, wholeArticle,
+                    dailyGoalNow());
         });
     }
 
@@ -124,11 +136,71 @@ public class PracticeService {
                 existing.ifPresent(draftRepository::delete);
                 return new DraftResponse(null);
             }
-            Instant now = clock.instant();
+            Instant now = calendar.now();
             PracticeDraft draft = existing.orElseGet(() -> new PracticeDraft(paragraph, request.direction(), request.text(), now));
             draft.update(request.text(), now);
             draftRepository.save(draft);
             return new DraftResponse(now);
+        });
+    }
+
+    /** Salva (ou apaga, se vier vazio) o rascunho do artigo inteiro. */
+    public DraftResponse saveArticleDraft(SaveArticleDraftRequest request) {
+        return transaction.execute(status -> {
+            Article article = articleRepository.findById(request.articleId())
+                    .orElseThrow(() -> new NotFoundException("Artigo", request.articleId()));
+            var existing = articleDraftRepository.findByArticleIdAndDirection(article.getId(), request.direction());
+            if (request.text().isBlank()) {
+                existing.ifPresent(articleDraftRepository::delete);
+                return new DraftResponse(null);
+            }
+            Instant now = calendar.now();
+            ArticleDraft draft = existing.orElseGet(() -> new ArticleDraft(article, request.direction(), request.text(), now));
+            draft.update(request.text(), now);
+            articleDraftRepository.save(draft);
+            return new DraftResponse(now);
+        });
+    }
+
+    /**
+     * Corrige a tradução do artigo inteiro numa chamada só. O texto de origem é
+     * o artigo com os parágrafos separados por uma linha em branco.
+     */
+    public SubmitAttemptResponse submitArticle(SubmitArticleAttemptRequest request) {
+        if (request.direction() == TranslationDirection.PT_EN) {
+            ensurePortuguese(request.articleId());
+        }
+        ArticleTexts texts = transaction.execute(status -> {
+            Article article = practicableArticle(request.articleId());
+            List<Paragraph> paragraphs = article.getParagraphs();
+            return new ArticleTexts(
+                    joinParagraphs(paragraphs, TranslationDirection.EN_PT),
+                    request.direction() == TranslationDirection.PT_EN
+                            ? joinParagraphs(paragraphs, TranslationDirection.PT_EN) : null,
+                    paragraphs.size());
+        });
+
+        String text = request.text().strip();
+        EvaluationRequest evaluationRequest = request.direction() == TranslationDirection.EN_PT
+                ? new EvaluationRequest(TranslationDirection.EN_PT, texts.english(), null, text, true)
+                : new EvaluationRequest(TranslationDirection.PT_EN, texts.portuguese(), texts.english(), text, true);
+        Evaluation evaluation = evaluator.evaluate(evaluationRequest);
+
+        return transaction.execute(status -> {
+            Article article = articleRepository.findById(request.articleId())
+                    .orElseThrow(() -> new NotFoundException("Artigo", request.articleId()));
+            PracticeAttempt attempt = PracticeAttempt.wholeArticle(article, request.direction(),
+                    evaluationRequest.sourceText(), text,
+                    request.helpUsedCount() == null ? 0 : request.helpUsedCount(), texts.paragraphCount());
+            attempt.applyCorrection(evaluation.score(), evaluation.suggestedTranslation(),
+                    json.writeValueAsString(evaluation.vocabulary()),
+                    evaluation.errors().stream()
+                            .map(e -> new AttemptError(e.type(), e.excerpt(), e.correction(), e.explanation()))
+                            .toList());
+            attemptRepository.saveAndFlush(attempt);
+            articleDraftRepository.findByArticleIdAndDirection(article.getId(), request.direction())
+                    .ifPresent(articleDraftRepository::delete);
+            return new SubmitAttemptResponse(attemptMapper.toResponse(attempt), dailyGoalNow());
         });
     }
 
@@ -171,7 +243,7 @@ public class PracticeService {
             attemptRepository.saveAndFlush(attempt);
             draftRepository.findByParagraphIdAndDirection(paragraph.getId(), request.direction())
                     .ifPresent(draftRepository::delete);
-            return new SubmitAttemptResponse(toResponse(attempt), dailyGoalNow());
+            return new SubmitAttemptResponse(attemptMapper.toResponse(attempt), dailyGoalNow());
         });
     }
 
@@ -206,7 +278,7 @@ public class PracticeService {
 
         return transaction.execute(status -> practicableArticle(articleId).getParagraphs().stream()
                 .map(p -> new ParagraphGlossary(p.getId(), glossaryRepository.findByParagraphIdAndLang(p.getId(), language)
-                        .map(g -> readTerms(g.getEntries()))
+                        .map(g -> attemptMapper.readTerms(g.getEntries()))
                         .orElse(List.of())))
                 .toList());
     }
@@ -238,31 +310,15 @@ public class PracticeService {
     }
 
     private DailyGoal dailyGoalNow() {
-        Instant startOfToday = LocalDate.now(clock.withZone(zone)).atStartOfDay(zone).toInstant();
-        return new DailyGoal(attemptRepository.countParagraphsPracticedSince(startOfToday), dailyGoal);
+        Instant startOfToday = calendar.startOf(calendar.today());
+        return new DailyGoal(attemptRepository.countParagraphsPracticedSince(startOfToday), settingsService.dailyGoal());
     }
 
-    private AttemptResponse toResponse(PracticeAttempt attempt) {
-        return new AttemptResponse(
-                attempt.getId(),
-                attempt.getParagraph() == null ? null : attempt.getParagraph().getId(),
-                attempt.getDirection(),
-                attempt.getUserTranslation(),
-                attempt.getScore(),
-                attempt.getErrors().stream()
-                        .map(e -> new ErrorResponse(e.getErrorType(), e.getExcerpt(), e.getCorrection(), e.getExplanation()))
-                        .toList(),
-                attempt.getSuggestedTranslation(),
-                readTerms(attempt.getVocabSuggestions()),
-                attempt.getHelpUsedCount(),
-                attempt.getCreatedAt());
-    }
-
-    private List<GlossaryTerm> readTerms(String jsonArray) {
-        if (jsonArray == null || jsonArray.isBlank()) {
-            return List.of();
-        }
-        return Arrays.asList(json.readValue(jsonArray, GlossaryTerm[].class));
+    private static String joinParagraphs(List<Paragraph> paragraphs, TranslationDirection direction) {
+        return paragraphs.stream()
+                .sorted(Comparator.comparingInt(Paragraph::getPosition))
+                .map(p -> sourceText(p, direction))
+                .collect(Collectors.joining("\n\n"));
     }
 
     private static String sourceText(Paragraph paragraph, TranslationDirection direction) {
@@ -275,6 +331,9 @@ public class PracticeService {
             result.add(items.subList(i, Math.min(items.size(), i + AI_BATCH_SIZE)));
         }
         return result;
+    }
+
+    private record ArticleTexts(String english, String portuguese, int paragraphCount) {
     }
 
     private record ParagraphTexts(Long articleId, String english, String portuguese) {

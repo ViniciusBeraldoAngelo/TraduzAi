@@ -10,11 +10,16 @@ import type { Direction, GlossaryEntry, RowState } from './types'
 
 type SaveStatus = 'saved' | 'saving' | 'offline'
 type Rows = Record<number, RowState>
+type Mode = 'paragraph' | 'article'
+/** Destino de um rascunho: um parágrafo (id) ou o artigo inteiro. */
+type DraftTarget = number | 'article'
 
 const FONT_SIZES = [15, 17, 19, 21, 23]
 const DIRECTIONS: Direction[] = ['EN_PT', 'PT_EN']
 const SAVE_DELAY_MS = 800
 const FONT_KEY = 'traduzai.fontIndex'
+const MODE_KEY = 'traduzai.practiceMode'
+const MODES: Mode[] = ['paragraph', 'article']
 
 interface LocalDraft {
   text: string
@@ -56,6 +61,31 @@ function initialFontIndex() {
   }
 }
 
+function initialMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === 'article' ? 'article' : 'paragraph'
+  } catch {
+    return 'paragraph'
+  }
+}
+
+/** Estado do artigo inteiro, usando a cópia local do rascunho quando ela for mais nova. */
+function toArticleState(session: Session, prefix: string, direction: Direction): { row: RowState; pending: boolean } {
+  const whole = session.wholeArticle
+  const local = readLocal(`${prefix}.article.${direction}`)
+  const serverAt = whole.draftUpdatedAt ? Date.parse(whole.draftUpdatedAt) : 0
+  const useLocal = local !== null && local.at > serverAt && local.text !== whole.draft
+  const draft = useLocal ? local.text : whole.draft
+  return {
+    row: {
+      draft: draft || (whole.attempts.at(-1)?.text ?? ''),
+      status: whole.attempts.length > 0 && !draft ? 'corrected' : 'editing',
+      attempts: whole.attempts,
+    },
+    pending: useLocal,
+  }
+}
+
 /** Converte a sessão em linhas, usando a cópia local do rascunho quando ela for mais nova. */
 function toRows(session: Session, prefix: string, direction: Direction): { rows: Rows; pending: number[] } {
   const rows: Rows = {}
@@ -88,11 +118,15 @@ interface PracticeWorkspaceProps {
 export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
   const { t, number } = useI18n()
   const [direction, setDirection] = useState<Direction>('EN_PT')
+  const [mode, setMode] = useState<Mode>(initialMode)
+  const [articleByDirection, setArticleByDirection] = useState<Partial<Record<Direction, RowState>>>({})
+  const [articleMessage, setArticleMessage] = useState('')
   const [sessions, setSessions] = useState<Partial<Record<Direction, Session>>>({})
   const [rowsByDirection, setRowsByDirection] = useState<Partial<Record<Direction, Rows>>>({})
   const [loadError, setLoadError] = useState<unknown>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [dailyGoal, setDailyGoal] = useState<DailyGoalState | null>(null)
+  const [goalReached, setGoalReached] = useState(false)
 
   const [helpOn, setHelpOn] = useState(false)
   const [glossaries, setGlossaries] = useState<Partial<Record<Direction, Record<number, GlossaryEntry[]>>>>({})
@@ -109,16 +143,18 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
 
   const session = sessions[direction]
   const rows = rowsByDirection[direction]
+  const articleRow = articleByDirection[direction]
   const draftKey = useCallback(
-    (paragraphId: number, dir: Direction) => `${adapter.storagePrefix}.${paragraphId}.${dir}`,
+    (target: DraftTarget, dir: Direction) => `${adapter.storagePrefix}.${target}.${dir}`,
     [adapter.storagePrefix],
   )
 
   const pushDraft = useCallback(
-    async (paragraphId: number, dir: Direction, text: string) => {
-      const key = draftKey(paragraphId, dir)
+    async (target: DraftTarget, dir: Direction, text: string) => {
+      const key = draftKey(target, dir)
       try {
-        await adapter.saveDraft(paragraphId, dir, text)
+        if (target === 'article') await adapter.saveArticleDraft(dir, text)
+        else await adapter.saveDraft(target, dir, text)
         removeLocal(key)
         pendingSaves.current.delete(key)
         if (pendingSaves.current.size === 0) setSaveStatus('saved')
@@ -141,9 +177,12 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
         const { rows: loadedRows, pending } = toRows(loaded, adapter.storagePrefix, direction)
         setSessions((current) => ({ ...current, [direction]: loaded }))
         setRowsByDirection((current) => ({ ...current, [direction]: loadedRows }))
+        const article = toArticleState(loaded, adapter.storagePrefix, direction)
+        setArticleByDirection((current) => ({ ...current, [direction]: article.row }))
         setDailyGoal(loaded.dailyGoal)
         // rascunhos que só existiam neste aparelho sobem para o servidor
         pending.forEach((id) => void pushDraft(id, direction, loadedRows[id].draft))
+        if (article.pending) void pushDraft('article', direction, article.row.draft)
       })
       .catch((e) => !cancelled && setLoadError(e))
     return () => {
@@ -182,8 +221,8 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
     const onOnline = () => {
       for (const key of [...pendingSaves.current]) {
         const local = readLocal(key)
-        const [, paragraphId, dir] = key.slice(adapter.storagePrefix.length).split('.')
-        if (local) void pushDraft(Number(paragraphId), dir as Direction, local.text)
+        const [, target, dir] = key.slice(adapter.storagePrefix.length).split('.')
+        if (local) void pushDraft(target === 'article' ? 'article' : Number(target), dir as Direction, local.text)
       }
     }
     const onOffline = () => setSaveStatus('offline')
@@ -216,6 +255,15 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
     timers.current[key] = window.setTimeout(() => void pushDraft(id, dir, draft), SAVE_DELAY_MS)
   }
 
+  const applyGoal = (next: DailyGoalState) =>
+    setDailyGoal((previous) => {
+      // Comemora só na correção que fez a meta ser batida, não a cada correção depois.
+      if (previous && previous.done < previous.goal && next.done >= next.goal) {
+        setGoalReached(true)
+      }
+      return next
+    })
+
   const correct = async (id: number) => {
     const dir = direction
     const row = rowsByDirection[dir]?.[id]
@@ -235,12 +283,68 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
       removeLocal(key)
       pendingSaves.current.delete(key)
       if (pendingSaves.current.size === 0) setSaveStatus('saved')
-      setDailyGoal(result.dailyGoal)
+      applyGoal(result.dailyGoal)
       setLookups((current) => ({ ...current, [dir]: { ...current[dir], [id]: new Set() } }))
       updateRow(dir, id, (r) => ({ draft: text, status: 'corrected', attempts: [...r.attempts, result.attempt] }))
     } catch (e) {
       updateRow(dir, id, (r) => ({ ...r, status: 'editing' }))
       setRowMessages((current) => ({ ...current, [id]: errorText(e) }))
+    }
+  }
+
+  const changeMode = (next: Mode) => {
+    setMode(next)
+    try {
+      localStorage.setItem(MODE_KEY, next)
+    } catch {
+      // ignora: a escolha vale só nesta visita
+    }
+  }
+
+  const updateArticle = (dir: Direction, change: (row: RowState) => RowState) =>
+    setArticleByDirection((current) => {
+      const row = current[dir]
+      return row ? { ...current, [dir]: change(row) } : current
+    })
+
+  const changeArticleDraft = (draft: string) => {
+    const dir = direction
+    updateArticle(dir, (row) => ({ ...row, draft }))
+    setArticleMessage('')
+    const key = draftKey('article', dir)
+    writeLocal(key, draft)
+    pendingSaves.current.add(key)
+    setSaveStatus(navigator.onLine ? 'saving' : 'offline')
+    window.clearTimeout(timers.current[key])
+    timers.current[key] = window.setTimeout(() => void pushDraft('article', dir, draft), SAVE_DELAY_MS)
+  }
+
+  const correctArticle = async () => {
+    const dir = direction
+    const row = articleByDirection[dir]
+    if (!row) return
+    const text = row.draft.trim()
+    if (!text) {
+      setArticleMessage(t('practice.emptyDraft'))
+      return
+    }
+    const key = draftKey('article', dir)
+    window.clearTimeout(timers.current[key])
+    updateArticle(dir, (r) => ({ ...r, status: 'correcting' }))
+    setArticleMessage('')
+    try {
+      // No artigo inteiro, contam as palavras consultadas em qualquer parágrafo.
+      const helpUsed = Object.values(lookups[dir]).reduce((sum, terms) => sum + terms.size, 0)
+      const result = await adapter.correctArticle(dir, text, helpUsed)
+      removeLocal(key)
+      pendingSaves.current.delete(key)
+      if (pendingSaves.current.size === 0) setSaveStatus('saved')
+      applyGoal(result.dailyGoal)
+      setLookups((current) => ({ ...current, [dir]: {} }))
+      updateArticle(dir, (r) => ({ draft: text, status: 'corrected', attempts: [...r.attempts, result.attempt] }))
+    } catch (e) {
+      updateArticle(dir, (r) => ({ ...r, status: 'editing' }))
+      setArticleMessage(errorText(e))
     }
   }
 
@@ -310,6 +414,7 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
   const sourceLang = direction === 'EN_PT' ? 'EN' : 'PT'
   const targetLang = direction === 'EN_PT' ? 'PT' : 'EN'
   const glossary = glossaries[direction]
+  const articleLastScore = articleRow?.attempts.at(-1)?.correction.score
 
   return (
     <section className="practice" style={{ ['--reading-size' as string]: `${FONT_SIZES[fontIndex]}px` }}>
@@ -348,6 +453,20 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
             ))}
           </div>
 
+          <div className="segmented" role="group" aria-label={t('practice.mode')}>
+            {MODES.map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={m === mode ? 'on' : ''}
+                aria-pressed={m === mode}
+                onClick={() => changeMode(m)}
+              >
+                {t(`practice.mode.${m}`)}
+              </button>
+            ))}
+          </div>
+
           <label className="switch" title="Alt+H">
             <input
               type="checkbox"
@@ -381,22 +500,44 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
         </div>
 
         <div className="toolbar-row stats">
-          <div className="progress">
-            <span>{t('practice.progress', { done: corrected.length, total: paragraphs.length })}</span>
-            <span className="progress-bar" aria-hidden="true">
-              <span style={{ width: `${progress * 100}%` }} />
-            </span>
-          </div>
-          <span className="stat">
-            {t('practice.average')}: <strong>{average === null ? '–' : number(average)}</strong>
-          </span>
+          {mode === 'paragraph' ? (
+            <>
+              <div className="progress">
+                <span>{t('practice.progress', { done: corrected.length, total: paragraphs.length })}</span>
+                <span className="progress-bar" aria-hidden="true">
+                  <span style={{ width: `${progress * 100}%` }} />
+                </span>
+              </div>
+              <span className="stat">
+                {t('practice.average')}: <strong>{average === null ? '–' : number(average)}</strong>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="stat">{t('practice.article.size', { n: paragraphs.length })}</span>
+              <span className="stat">
+                {t('practice.article.lastScore')}:{' '}
+                <strong>{articleLastScore === undefined ? '–' : number(articleLastScore)}</strong>
+              </span>
+            </>
+          )}
           <span className="stat">
             {t('practice.helpsUsed')}: <strong>{helpsUsed}</strong>
           </span>
           {dailyGoal && (
-            <span className="stat goal">{t('practice.dailyGoal', { done: Math.min(dailyGoal.done, dailyGoal.goal), goal: dailyGoal.goal })}</span>
+            <span className={dailyGoal.done >= dailyGoal.goal ? 'stat goal done' : 'stat goal'}>
+              {t('practice.dailyGoal', { done: Math.min(dailyGoal.done, dailyGoal.goal), goal: dailyGoal.goal })}
+            </span>
           )}
         </div>
+        {goalReached && dailyGoal && (
+          <p className="goal-toast" role="status">
+            <span>{t('practice.goalReached', { goal: dailyGoal.goal })}</span>
+            <button type="button" className="link-button" onClick={() => setGoalReached(false)} aria-label="OK">
+              ✕
+            </button>
+          </p>
+        )}
         {helpOn && (
           <p className="hint help-hint" role={glossaryError ? 'alert' : undefined}>
             {glossaryError
@@ -426,8 +567,99 @@ export function PracticeWorkspace({ meta, adapter }: PracticeWorkspaceProps) {
             </button>
           </div>
         </div>
-      ) : !session || !rows ? (
+      ) : !session || !rows || !articleRow ? (
         <p className="notice">{direction === 'PT_EN' ? t('practice.preparingPt') : t('practice.loading')}</p>
+      ) : mode === 'article' ? (
+        <>
+          <div className="practice-columns-head" aria-hidden="true">
+            <span>{t(`practice.col.original.${sourceLang}` as 'practice.col.original.EN')}</span>
+            <span>{t(`practice.col.translation.${targetLang}` as 'practice.col.translation.PT')}</span>
+          </div>
+          <div className="practice-row whole-article">
+            <ol className="whole-source">
+              {paragraphs.map((paragraph, index) => (
+                <li key={`${direction}-${paragraph.id}`} className="practice-source">
+                  <span className="row-number">{index + 1}</span>
+                  <HelpText
+                    text={paragraph.sourceText}
+                    glossary={glossary?.[paragraph.id] ?? []}
+                    enabled={helpOn}
+                    onLookup={(term) => lookup(paragraph.id, term)}
+                  />
+                </li>
+              ))}
+            </ol>
+
+            <div className="practice-target whole-target">
+              {articleRow.status === 'corrected' && articleRow.attempts.length > 0 ? (
+                <CorrectionView
+                  key={`${direction}-${articleRow.attempts.length}`}
+                  attempt={articleRow.attempts.at(-1)!}
+                  previousScores={articleRow.attempts.slice(0, -1).map((a) => a.correction.score)}
+                  savedWords={savedWords}
+                  onSaveWord={(entry) => void saveWord(entry, articleRow.attempts.at(-1)!.id)}
+                  onRetry={() => updateArticle(direction, (row) => ({ ...row, status: 'editing' }))}
+                />
+              ) : (
+                <>
+                  <p className="hint whole-hint">{t('practice.article.hint')}</p>
+                  <textarea
+                    id="draft-article"
+                    className="draft whole-draft"
+                    value={articleRow.draft}
+                    rows={Math.min(28, Math.max(10, paragraphs.length * 4))}
+                    placeholder={t('practice.article.placeholder')}
+                    disabled={articleRow.status === 'correcting'}
+                    onChange={(e) => changeArticleDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                        e.preventDefault()
+                        void correctArticle()
+                      }
+                    }}
+                    aria-label={t('practice.article.placeholder')}
+                  />
+                  {articleMessage && (
+                    <p className="error" role="alert">
+                      {articleMessage}
+                    </p>
+                  )}
+                  {articleRow.status === 'correcting' && (
+                    <p className="hint" role="status">
+                      {t('practice.article.correcting')}
+                    </p>
+                  )}
+                  <div className="row-actions">
+                    {articleRow.attempts.length > 0 && articleRow.status === 'editing' && (
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() =>
+                          updateArticle(direction, (row) => ({
+                            ...row,
+                            status: 'corrected',
+                            draft: row.attempts.at(-1)?.text ?? row.draft,
+                          }))
+                        }
+                      >
+                        {t('practice.cancelRetry')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={articleRow.status === 'correcting'}
+                      onClick={() => void correctArticle()}
+                    >
+                      {articleRow.status === 'correcting' ? t('practice.correcting') : t('practice.article.correct')}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+          <p className="hint shortcuts">{t('practice.article.shortcuts')}</p>
+        </>
       ) : (
         <>
           <div className="practice-columns-head" aria-hidden="true">

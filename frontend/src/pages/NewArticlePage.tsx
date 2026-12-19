@@ -6,8 +6,10 @@ import { createManualArticle } from '../api/articles'
 import { listTopics } from '../api/topics'
 import type { Topic } from '../api/types'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { useI18n } from '../i18n/context'
 
 export function NewArticlePage() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [topics, setTopics] = useState<Topic[]>([])
   const [title, setTitle] = useState('')
@@ -25,7 +27,7 @@ export function NewArticlePage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!title.trim() || !topicId || !text.trim()) {
-      setError(new Error('Preencha título, tema e texto.'))
+      setError(new Error(t('newArticle.missing')))
       return
     }
     setSaving(true)
@@ -48,19 +50,19 @@ export function NewArticlePage() {
   return (
     <section>
       <Link to="/" className="back">
-        ← Voltar ao feed
+        {t('common.backToFeed')}
       </Link>
-      <h1>Colar artigo</h1>
+      <h1>{t('newArticle.title')}</h1>
       <form className="card form-stack" onSubmit={submit} noValidate>
         <label>
-          Título
+          {t('newArticle.fieldTitle')}
           <input value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <div className="form-row">
           <label>
-            Tema
+            {t('newArticle.topic')}
             <select value={topicId} onChange={(e) => setTopicId(e.target.value)}>
-              <option value="">Escolha...</option>
+              <option value="">{t('newArticle.choose')}</option>
               {topics.map((topic) => (
                 <option key={topic.id} value={topic.id}>
                   {topic.name}
@@ -69,26 +71,26 @@ export function NewArticlePage() {
             </select>
           </label>
           <label>
-            Autor (opcional)
+            {t('newArticle.author')}
             <input value={author} onChange={(e) => setAuthor(e.target.value)} />
           </label>
         </div>
         <label>
-          Link do original (opcional)
+          {t('newArticle.link')}
           <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." />
         </label>
         <label>
-          Texto em inglês
+          {t('newArticle.text')}
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={14}
-            placeholder="Cole o texto aqui. Deixe uma linha em branco entre os parágrafos."
+            placeholder={t('newArticle.textPlaceholder')}
           />
         </label>
         <div className="actions">
           <button type="submit" className="primary" disabled={saving}>
-            {saving ? 'Salvando...' : 'Salvar artigo'}
+            {saving ? t('common.saving') : t('newArticle.save')}
           </button>
         </div>
         <ErrorMessage error={error} />

@@ -74,6 +74,10 @@ public class PracticeAttempt {
     @Column(name = "help_used_count", nullable = false)
     private int helpUsedCount;
 
+    /** Parágrafos que a tentativa cobre: 1, ou todos os do artigo no modo artigo inteiro. */
+    @Column(name = "paragraph_count", nullable = false)
+    private int paragraphCount = 1;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -94,6 +98,15 @@ public class PracticeAttempt {
         this.sourceText = sourceText;
         this.userTranslation = userTranslation;
         this.helpUsedCount = helpUsedCount;
+    }
+
+    /** Tentativa do artigo inteiro: sem parágrafo, contando todos os parágrafos dele. */
+    public static PracticeAttempt wholeArticle(Article article, TranslationDirection direction, String sourceText,
+                                               String userTranslation, int helpUsedCount, int paragraphCount) {
+        PracticeAttempt attempt = new PracticeAttempt(article, null, direction, PracticeUnit.ARTICLE,
+                sourceText, userTranslation, helpUsedCount);
+        attempt.paragraphCount = Math.max(1, paragraphCount);
+        return attempt;
     }
 
     /** Registra o resultado da correção feita pela IA. */
@@ -151,6 +164,10 @@ public class PracticeAttempt {
 
     public String getVocabSuggestions() {
         return vocabSuggestions;
+    }
+
+    public int getParagraphCount() {
+        return paragraphCount;
     }
 
     public int getHelpUsedCount() {

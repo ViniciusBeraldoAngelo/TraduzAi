@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react'
 import { listTopics, updateTopicSelection } from '../api/topics'
 import type { Topic } from '../api/types'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { useI18n } from '../i18n/context'
 
 export function TopicsSection() {
+  const { t } = useI18n()
   const [topics, setTopics] = useState<Topic[]>([])
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [loading, setLoading] = useState(true)
@@ -50,13 +52,11 @@ export function TopicsSection() {
 
   return (
     <section className="card">
-      <h2>Assuntos de interesse</h2>
-      <p className="hint">
-        O feed mostra notícias dos temas selecionados. Sem nenhum selecionado, aparecem todos.
-      </p>
+      <h2>{t('topics.title')}</h2>
+      <p className="hint">{t('topics.hint')}</p>
 
       {loading ? (
-        <p className="hint">Carregando temas...</p>
+        <p className="hint">{t('topics.loading')}</p>
       ) : (
         <div className="chips">
           {topics.map((topic) => (
@@ -75,9 +75,9 @@ export function TopicsSection() {
 
       <div className="actions">
         <button type="button" className="primary" onClick={save} disabled={saving || loading || unchanged}>
-          {saving ? 'Salvando...' : 'Salvar temas'}
+          {saving ? t('common.saving') : t('topics.save')}
         </button>
-        {saved && unchanged && <span className="success">Temas salvos.</span>}
+        {saved && unchanged && <span className="success">{t('topics.saved')}</span>}
       </div>
       <ErrorMessage error={error} />
     </section>

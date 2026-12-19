@@ -16,6 +16,8 @@ import br.com.traduzai.practice.ErrorType;
 public final class EvaluationSanitizer {
 
     static final int MAX_ERRORS = 8;
+    static final int MAX_ARTICLE_ERRORS = 15;
+    public static final int MAX_ARTICLE_VOCABULARY = 10;
     static final int MAX_VOCABULARY = 6;
     static final int MAX_GLOSSARY_TERMS = 20;
 
@@ -40,6 +42,10 @@ public final class EvaluationSanitizer {
     }
 
     public static List<Evaluation.EvaluatedError> errors(List<Evaluation.EvaluatedError> raw) {
+        return errors(raw, MAX_ERRORS);
+    }
+
+    public static List<Evaluation.EvaluatedError> errors(List<Evaluation.EvaluatedError> raw, int max) {
         List<Evaluation.EvaluatedError> clean = new ArrayList<>();
         for (Evaluation.EvaluatedError error : raw) {
             String explanation = text(error.explanation());
@@ -51,7 +57,7 @@ public final class EvaluationSanitizer {
                     text(error.excerpt()),
                     text(error.correction()),
                     explanation));
-            if (clean.size() == MAX_ERRORS) {
+            if (clean.size() == max) {
                 break;
             }
         }

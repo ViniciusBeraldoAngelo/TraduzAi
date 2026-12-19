@@ -1,4 +1,5 @@
 import { api } from './client'
+import type { Page } from './types'
 
 export type Direction = 'EN_PT' | 'PT_EN'
 
@@ -18,6 +19,8 @@ export interface ApiAttempt {
   vocabulary: ApiTerm[]
   helpUsedCount: number
   createdAt: string
+  unit: 'PARAGRAPH' | 'ARTICLE'
+  paragraphCount: number
 }
 
 export interface DailyGoal {
@@ -40,6 +43,7 @@ export interface PracticeSession {
     draftUpdatedAt: string | null
     attempts: ApiAttempt[]
   }[]
+  wholeArticle: { draft: string | null; draftUpdatedAt: string | null; attempts: ApiAttempt[] }
   dailyGoal: DailyGoal
 }
 
@@ -61,8 +65,35 @@ export const submitAttempt = (paragraphId: number, direction: Direction, text: s
     body: JSON.stringify({ paragraphId, direction, text, helpUsedCount }),
   })
 
+export const saveArticleDraft = (articleId: number, direction: Direction, text: string) =>
+  api<{ updatedAt: string | null }>('/practice/article-drafts', {
+    method: 'PUT',
+    body: JSON.stringify({ articleId, direction, text }),
+  })
+
+export const submitArticleAttempt = (articleId: number, direction: Direction, text: string, helpUsedCount: number) =>
+  api<{ attempt: ApiAttempt; dailyGoal: DailyGoal }>('/practice/article-attempts', {
+    method: 'POST',
+    body: JSON.stringify({ articleId, direction, text, helpUsedCount }),
+  })
+
 export const saveVocabulary = (term: string, translation: string, attemptId?: number) =>
   api<{ id: number }>('/vocabulary', {
     method: 'POST',
     body: JSON.stringify({ term, translation, attemptId }),
   })
+
+export interface HistoryItem {
+  articleId: number | null
+  articleTitle: string
+  sourceText: string
+  attemptNumber: number
+  previousScore: number | null
+  attempt: Omit<ApiAttempt, 'paragraphId'> & { paragraphId: number | null }
+}
+
+export const getHistory = (params: { direction?: Direction; page: number; size?: number }) => {
+  const query = new URLSearchParams({ page: String(params.page), size: String(params.size ?? 20) })
+  if (params.direction) query.set('direction', params.direction)
+  return api<Page<HistoryItem>>(`/practice/attempts?${query}`)
+}

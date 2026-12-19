@@ -31,8 +31,6 @@ traduzai:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
   timezone: ${TRADUZAI_TIMEZONE:America/Sao_Paulo}
-  practice:
-    daily-goal: ${DAILY_GOAL:10}
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.5-flash-lite}

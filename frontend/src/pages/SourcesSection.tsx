@@ -3,16 +3,12 @@ import type { FormEvent } from 'react'
 
 import { createSource, fetchSource, listSources, updateSource } from '../api/sources'
 import { listTopics } from '../api/topics'
-import type { Source, SourceType, Topic } from '../api/types'
+import type { Source, Topic } from '../api/types'
 import { ErrorMessage } from '../components/ErrorMessage'
-import { formatDate } from '../utils/format'
-
-const typeLabel: Record<SourceType, string> = {
-  RSS: 'RSS/Atom',
-  MANUAL: 'Texto colado',
-}
+import { useI18n } from '../i18n/context'
 
 export function SourcesSection() {
+  const { t, date } = useI18n()
   const [sources, setSources] = useState<Source[]>([])
   const [topics, setTopics] = useState<Topic[]>([])
   const [loading, setLoading] = useState(true)
@@ -54,8 +50,8 @@ export function SourcesSection() {
       setFetchStatus((current) => ({
         ...current,
         [source.id]: result.success
-          ? `${result.articlesCreated} novo(s) de ${result.itemsFound}`
-          : `Falhou: ${result.error}`,
+          ? t('sources.fetched', { created: result.articlesCreated, found: result.itemsFound })
+          : t('sources.failed', { error: result.error ?? '' }),
       }))
       setSources(await listSources())
     } catch (e) {
@@ -68,7 +64,7 @@ export function SourcesSection() {
   const addRssSource = async (event: FormEvent) => {
     event.preventDefault()
     if (!name.trim() || !url.trim() || !topicId) {
-      setFormError(new Error('Preencha nome, URL do feed e tema.'))
+      setFormError(new Error(t('sources.add.missing')))
       return
     }
     setCreating(true)
@@ -93,21 +89,21 @@ export function SourcesSection() {
 
   return (
     <section className="card">
-      <h2>Fontes de notícias</h2>
-      <p className="hint">Fontes inativas deixam de ser consultadas na busca automática.</p>
+      <h2>{t('sources.title')}</h2>
+      <p className="hint">{t('sources.hint')}</p>
 
       {loading ? (
-        <p className="hint">Carregando fontes...</p>
+        <p className="hint">{t('sources.loading')}</p>
       ) : (
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Fonte</th>
-                <th>Tipo</th>
-                <th>Tema</th>
-                <th>Última busca</th>
-                <th>Ativa</th>
+                <th>{t('sources.col.source')}</th>
+                <th>{t('sources.col.type')}</th>
+                <th>{t('sources.col.topic')}</th>
+                <th>{t('sources.col.last')}</th>
+                <th>{t('sources.col.active')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -115,9 +111,9 @@ export function SourcesSection() {
               {sources.map((source) => (
                 <tr key={source.id}>
                   <td>{source.name}</td>
-                  <td>{typeLabel[source.type]}</td>
+                  <td>{t(`sources.type.${source.type}`)}</td>
                   <td>{source.topicName ?? '—'}</td>
-                  <td>{source.type === 'MANUAL' ? '—' : formatDate(source.lastFetchedAt, true) || 'Nunca'}</td>
+                  <td>{source.type === 'MANUAL' ? '—' : date(source.lastFetchedAt, 'withTime') || t('sources.never')}</td>
                   <td>
                     {source.type === 'MANUAL' ? (
                       '—'
@@ -126,7 +122,7 @@ export function SourcesSection() {
                         type="checkbox"
                         checked={source.active}
                         onChange={() => toggleActive(source)}
-                        aria-label={`Ativar ou desativar ${source.name}`}
+                        aria-label={t('sources.toggle', { name: source.name })}
                       />
                     )}
                   </td>
@@ -139,7 +135,7 @@ export function SourcesSection() {
                           onClick={() => fetchNow(source)}
                           disabled={fetchingId !== null}
                         >
-                          {fetchingId === source.id ? 'Buscando...' : 'Buscar'}
+                          {fetchingId === source.id ? t('feed.fetching') : t('sources.fetch')}
                         </button>
                         {fetchStatus[source.id] && <span className="row-status">{fetchStatus[source.id]}</span>}
                       </>
@@ -153,17 +149,17 @@ export function SourcesSection() {
       )}
       <ErrorMessage error={error} />
 
-      <h3>Adicionar feed RSS ou Atom</h3>
+      <h3>{t('sources.add.title')}</h3>
       <form className="form-row" onSubmit={addRssSource} noValidate>
-        <input placeholder="Nome (ex.: HLTV)" value={name} onChange={(e) => setName(e.target.value)} />
+        <input placeholder={t('sources.add.name')} value={name} onChange={(e) => setName(e.target.value)} />
         <input
-          placeholder="URL do feed (https://...)"
+          placeholder={t('sources.add.url')}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           type="url"
         />
         <select value={topicId} onChange={(e) => setTopicId(e.target.value)}>
-          <option value="">Tema...</option>
+          <option value="">{t('sources.add.topic')}</option>
           {topics.map((topic) => (
             <option key={topic.id} value={topic.id}>
               {topic.name}
@@ -171,7 +167,7 @@ export function SourcesSection() {
           ))}
         </select>
         <button type="submit" className="primary" disabled={creating}>
-          {creating ? 'Adicionando...' : 'Adicionar'}
+          {creating ? t('sources.add.adding') : t('sources.add.submit')}
         </button>
       </form>
       <ErrorMessage error={formError} />

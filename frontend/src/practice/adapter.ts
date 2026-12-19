@@ -14,8 +14,16 @@ export interface SessionParagraph {
   attempts: Attempt[]
 }
 
+/** Rascunho e tentativas do modo artigo inteiro. */
+export interface WholeArticleState {
+  draft: string
+  draftUpdatedAt: string | null
+  attempts: Attempt[]
+}
+
 export interface Session {
   paragraphs: SessionParagraph[]
+  wholeArticle: WholeArticleState
   dailyGoal: DailyGoalState
 }
 
@@ -38,6 +46,13 @@ export interface PracticeAdapter {
   saveDraft(paragraphId: number, direction: Direction, text: string): Promise<void>
   correct(
     paragraphId: number,
+    direction: Direction,
+    text: string,
+    helpUsed: number,
+  ): Promise<{ attempt: Attempt; dailyGoal: DailyGoalState }>
+  saveArticleDraft(direction: Direction, text: string): Promise<void>
+  /** Corrige o artigo inteiro de uma vez: uma nota só. */
+  correctArticle(
     direction: Direction,
     text: string,
     helpUsed: number,

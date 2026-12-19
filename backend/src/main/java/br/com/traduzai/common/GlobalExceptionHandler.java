@@ -8,6 +8,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import br.com.traduzai.ai.AiException;
 
@@ -40,6 +41,12 @@ public class GlobalExceptionHandler {
                 "Um ou mais campos estão inválidos");
         detail.setProperty("fields", fields);
         return detail;
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return problem(HttpStatus.BAD_REQUEST, "Dados inválidos",
+                "Valor inválido para o parâmetro '" + ex.getName() + "'");
     }
 
     private static ProblemDetail problem(HttpStatus status, String title, String message) {

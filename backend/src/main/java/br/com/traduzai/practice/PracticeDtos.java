@@ -33,7 +33,9 @@ public final class PracticeDtos {
             String suggestedTranslation,
             List<GlossaryTerm> vocabulary,
             int helpUsedCount,
-            Instant createdAt) {
+            Instant createdAt,
+            PracticeUnit unit,
+            int paragraphCount) {
     }
 
     public record SessionParagraph(
@@ -53,7 +55,27 @@ public final class PracticeDtos {
             String externalUrl,
             TranslationDirection direction,
             List<SessionParagraph> paragraphs,
+            WholeArticle wholeArticle,
             DailyGoal dailyGoal) {
+    }
+
+    /** Rascunho e tentativas do modo artigo inteiro. */
+    public record WholeArticle(String draft, Instant draftUpdatedAt, List<AttemptResponse> attempts) {
+    }
+
+    public record SaveArticleDraftRequest(
+            @NotNull(message = "informe o artigo") Long articleId,
+            @NotNull(message = "informe o sentido da tradução") TranslationDirection direction,
+            @NotNull(message = "informe o texto")
+            @Size(max = 60000, message = "máximo de 60 mil caracteres") String text) {
+    }
+
+    public record SubmitArticleAttemptRequest(
+            @NotNull(message = "informe o artigo") Long articleId,
+            @NotNull(message = "informe o sentido da tradução") TranslationDirection direction,
+            @NotBlank(message = "escreva a tradução antes de corrigir")
+            @Size(max = 60000, message = "máximo de 60 mil caracteres") String text,
+            @Min(value = 0, message = "valor inválido") @Max(value = 2000, message = "valor inválido") Integer helpUsedCount) {
     }
 
     public record SubmitAttemptRequest(
@@ -77,5 +99,18 @@ public final class PracticeDtos {
     }
 
     public record ParagraphGlossary(Long paragraphId, List<GlossaryTerm> terms) {
+    }
+
+    /**
+     * Uma tentativa no histórico. attemptNumber conta as tentativas do mesmo
+     * parágrafo no mesmo sentido; previousScore é a nota da tentativa anterior.
+     */
+    public record HistoryItem(
+            Long articleId,
+            String articleTitle,
+            String sourceText,
+            int attemptNumber,
+            BigDecimal previousScore,
+            AttemptResponse attempt) {
     }
 }

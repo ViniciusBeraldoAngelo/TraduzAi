@@ -12,12 +12,15 @@ Aplicação para praticar inglês traduzindo **notícias reais** nos dois sentid
 | ✅ | Cadastro de fontes (feeds RSS/Atom e texto colado) |
 | ✅ | Busca automática de notícias pelos feeds (RSS e Atom), com texto completo quando a fonte entrega |
 | ✅ | Feed por tema, leitura do artigo em parágrafos e colagem de artigos ou do texto completo |
-| ✅ | Prática EN→PT e PT→EN, parágrafo a parágrafo, com "corrigir todos" |
+| ✅ | Prática EN→PT e PT→EN, parágrafo a parágrafo (com "corrigir todos") ou do artigo inteiro numa tradução só |
 | ✅ | Correção por IA (Gemini): nota 0–10, erros marcados no texto, versão sugerida, vocabulário |
 | ✅ | Rascunho salvo sozinho (com cópia no aparelho sem internet) e novas tentativas com histórico |
 | ✅ | Modo ajuda: tradução no contexto ao passar o mouse ou tocar (Alt+H) |
 | ✅ | Tema claro/escuro, interface em PT/EN, fonte ajustável e atalhos de teclado |
-| ⏳ | Telas de histórico, vocabulário e estatísticas; sequência de dias |
+| ✅ | Histórico de tentativas com nota, erros, versão sugerida e evolução entre tentativas |
+| ✅ | Vocabulário salvo, com busca, inclusão manual e remoção com desfazer |
+| ✅ | Painel de evolução: nota média e parágrafos por dia, erros mais frequentes |
+| ✅ | Meta diária configurável e sequência de dias (1 parágrafo corrigido conta o dia) |
 
 ## Arquitetura
 
@@ -101,10 +104,15 @@ cd frontend && npm run build && npm run lint
 | GET | `/api/articles/{id}` | Artigo com os parágrafos |
 | POST | `/api/articles/manual` | Cria um artigo a partir de um texto colado |
 | PUT | `/api/articles/{id}/content` | Cola o texto completo de um artigo que só tinha resumo |
-| GET | `/api/articles/{id}/practice?direction=EN_PT\|PT_EN` | Parágrafos, rascunhos, tentativas e meta do dia |
+| GET | `/api/articles/{id}/practice?direction=EN_PT\|PT_EN` | Parágrafos, rascunhos e tentativas (por parágrafo e do artigo inteiro) e meta do dia |
 | GET | `/api/articles/{id}/glossary?lang=EN\|PT` | Glossário do modo ajuda (gerado uma vez e guardado) |
 | PUT | `/api/practice/drafts` | Salva o rascunho de um parágrafo |
-| POST | `/api/practice/attempts` | Envia uma tradução para correção |
+| POST | `/api/practice/attempts` | Envia a tradução de um parágrafo para correção |
+| PUT | `/api/practice/article-drafts` | Salva o rascunho do artigo inteiro |
+| POST | `/api/practice/article-attempts` | Envia a tradução do artigo inteiro para correção (uma nota só) |
+| GET | `/api/practice/attempts?direction=&page=&size=` | Histórico de tentativas, com número da tentativa e nota anterior |
+| GET | `/api/stats/summary?days=&direction=` | Meta de hoje, sequência, série diária e erros mais frequentes |
+| GET/PUT | `/api/settings` | Configurações (meta diária de 1 a 30 parágrafos) |
 | GET/POST/DELETE | `/api/vocabulary` | Vocabulário salvo (sem duplicar) |
 
 Os erros seguem o formato ProblemDetail (RFC 9457).
@@ -127,5 +135,5 @@ Cada artigo guarda o autor e o link do original, para dar a atribuição que as 
 1. ✅ Estrutura, banco, temas e fontes
 2. ✅ Busca de notícias e feed
 3. ✅ Prática com IA, modo ajuda, rascunhos e tentativas
-4. Vocabulário e estatísticas
+4. ✅ Histórico, vocabulário, estatísticas e meta diária
 5. Deploy

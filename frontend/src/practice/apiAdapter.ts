@@ -1,4 +1,12 @@
-import { getGlossary, getPracticeSession, saveDraft, saveVocabulary, submitAttempt } from '../api/practice'
+import {
+  getGlossary,
+  getPracticeSession,
+  saveArticleDraft,
+  saveDraft,
+  saveVocabulary,
+  submitArticleAttempt,
+  submitAttempt,
+} from '../api/practice'
 import type { ApiAttempt } from '../api/practice'
 import type { PracticeAdapter } from './adapter'
 import type { Attempt, ErrorType } from './types'
@@ -33,6 +41,11 @@ export function createApiAdapter(articleId: number): PracticeAdapter {
           draftUpdatedAt: p.draftUpdatedAt,
           attempts: p.attempts.map(toAttempt),
         })),
+        wholeArticle: {
+          draft: session.wholeArticle.draft ?? '',
+          draftUpdatedAt: session.wholeArticle.draftUpdatedAt,
+          attempts: session.wholeArticle.attempts.map(toAttempt),
+        },
       }
     },
 
@@ -42,6 +55,15 @@ export function createApiAdapter(articleId: number): PracticeAdapter {
 
     async correct(paragraphId, direction, text, helpUsed) {
       const result = await submitAttempt(paragraphId, direction, text, helpUsed)
+      return { attempt: toAttempt(result.attempt), dailyGoal: result.dailyGoal }
+    },
+
+    async saveArticleDraft(direction, text) {
+      await saveArticleDraft(articleId, direction, text)
+    },
+
+    async correctArticle(direction, text, helpUsed) {
+      const result = await submitArticleAttempt(articleId, direction, text, helpUsed)
       return { attempt: toAttempt(result.attempt), dailyGoal: result.dailyGoal }
     },
 

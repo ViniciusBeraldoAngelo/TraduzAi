@@ -45,6 +45,13 @@ public class GeminiTranslationEvaluator implements TranslationEvaluator {
             com o significado em português no contexto.
             """ + DATA_RULE;
 
+    static final String WHOLE_ARTICLE_NOTE = """
+            Atenção: o texto é um ARTIGO INTEIRO, com os parágrafos separados por uma linha em branco. \
+            Avalie o conjunto e dê uma nota única. Neste caso, errors pode ter até 12 itens (os mais importantes \
+            do artigo todo) e vocabulary até 8. suggestedTranslation traduz o artigo inteiro, mantendo a \
+            divisão em parágrafos com uma linha em branco entre eles.
+            """;
+
     static final String TRANSLATION_INSTRUCTION = """
             Você traduz notícias do inglês para o português do Brasil. Traduza cada parágrafo de forma fiel e \
             natural, como um bom jornal brasileiro escreveria. Mantenha nomes próprios, números e o tom do texto. \
@@ -153,6 +160,7 @@ public class GeminiTranslationEvaluator implements TranslationEvaluator {
                     .append("\n</original_em_ingles_para_referencia>\n");
         }
         prompt.append("<traducao_do_aluno>\n").append(request.userTranslation()).append("\n</traducao_do_aluno>\n");
+        boolean article = request.wholeArticle();
 
         Map<String, Object> errorSchema = object(Map.of(
                 "type", Map.of("type", "string", "enum", Arrays.stream(ErrorType.values()).map(Enum::name).toList()),
@@ -164,12 +172,14 @@ public class GeminiTranslationEvaluator implements TranslationEvaluator {
                 "translation", Map.of("type", "string")), List.of("term", "translation"));
         Map<String, Object> schema = object(Map.of(
                 "score", Map.of("type", "number", "minimum", 0, "maximum", 10),
-                "errors", Map.of("type", "array", "items", errorSchema, "maxItems", 6),
+                "errors", Map.of("type", "array", "items", errorSchema, "maxItems", article ? 12 : 6),
                 "suggestedTranslation", Map.of("type", "string"),
-                "vocabulary", Map.of("type", "array", "items", termSchema, "maxItems", 4)),
+                "vocabulary", Map.of("type", "array", "items", termSchema, "maxItems", article ? 8 : 4)),
                 List.of("score", "errors", "suggestedTranslation", "vocabulary"));
 
-        EvaluationJson result = parse(client.generateJson(EVALUATION_INSTRUCTION, prompt.toString(), schema),
+        EvaluationJson result = parse(client.generateJson(
+                article ? EVALUATION_INSTRUCTION + "\n" + WHOLE_ARTICLE_NOTE : EVALUATION_INSTRUCTION,
+                prompt.toString(), schema),
                 EvaluationJson.class);
 
         List<Evaluation.EvaluatedError> errors = result.errors() == null ? List.of() : result.errors().stream()
@@ -182,9 +192,11 @@ public class GeminiTranslationEvaluator implements TranslationEvaluator {
 
         return new Evaluation(
                 EvaluationSanitizer.score(result.score()),
-                EvaluationSanitizer.errors(errors),
+                article ? EvaluationSanitizer.errors(errors, EvaluationSanitizer.MAX_ARTICLE_ERRORS)
+                        : EvaluationSanitizer.errors(errors),
                 EvaluationSanitizer.text(result.suggestedTranslation()),
-                EvaluationSanitizer.terms(vocabulary, EvaluationSanitizer.MAX_VOCABULARY));
+                EvaluationSanitizer.terms(vocabulary,
+                        article ? EvaluationSanitizer.MAX_ARTICLE_VOCABULARY : EvaluationSanitizer.MAX_VOCABULARY));
     }
 
     private <T> T parse(String text, Class<T> type) {

@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 import { I18nContext } from './context'
 import { format, messages } from './messages'
 import type { Lang, MessageKey } from './messages'
+import { formatDateFor } from './dates'
+import type { DateStyle } from './dates'
 
 const STORAGE_KEY = 'traduzai.lang'
 
@@ -38,6 +40,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       t: (key: MessageKey, params?: Record<string, string | number>) => format(messages[lang][key], params),
       number: (value: number, fractionDigits = 1) =>
         value.toLocaleString(locale, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits }),
+      date: (value: string | null, style: DateStyle = 'medium') => formatDateFor(locale, value, style),
     }
   }, [lang, setLang])
 

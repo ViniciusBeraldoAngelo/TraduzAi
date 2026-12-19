@@ -6,11 +6,16 @@ import { fetchAllSources } from '../api/sources'
 import { listTopics } from '../api/topics'
 import type { ArticleSummary, Topic } from '../api/types'
 import { ErrorMessage } from '../components/ErrorMessage'
-import { describeIngestion, formatDate } from '../utils/format'
+import { getStats } from '../api/stats'
+import type { StatsSummary } from '../api/stats'
+import { useI18n } from '../i18n/context'
+import { describeIngestion } from '../utils/format'
 
 const PAGE_SIZE = 20
 
 export function FeedPage() {
+  const { t, date } = useI18n()
+  const [today, setToday] = useState<StatsSummary | null>(null)
   const [topics, setTopics] = useState<Topic[]>([])
   const [topicId, setTopicId] = useState<number | undefined>(undefined)
   const [articles, setArticles] = useState<ArticleSummary[]>([])
@@ -37,6 +42,8 @@ export function FeedPage() {
 
   useEffect(() => {
     listTopics().then(setTopics).catch(setError)
+    // Faixa de progresso: se falhar, o feed continua funcionando sem ela.
+    getStats(7).then(setToday).catch(() => setToday(null))
   }, [])
 
   // Recarrega a primeira página quando o filtro muda ou após uma busca.
@@ -76,7 +83,7 @@ export function FeedPage() {
     setError(null)
     try {
       const results = await fetchAllSources()
-      setFetchMessage(describeIngestion(results))
+      setFetchMessage(describeIngestion(results, t))
       setLoading(true)
       setReloadKey((key) => key + 1)
     } catch (e) {
@@ -91,20 +98,36 @@ export function FeedPage() {
   return (
     <section>
       <div className="page-header">
-        <h1>Feed</h1>
+        <h1>{t('feed.title')}</h1>
         <div className="header-actions">
           <Link to="/artigos/novo" className="button secondary">
-            Colar artigo
+            {t('feed.paste')}
           </Link>
           <button type="button" className="primary" onClick={fetchNow} disabled={fetching}>
-            {fetching ? 'Buscando...' : 'Buscar notícias agora'}
+            {fetching ? t('feed.fetching') : t('feed.fetch')}
           </button>
         </div>
       </div>
 
+      {today && (
+        <Link to="/estatisticas" className="today-strip">
+          <span className={today.streak.current > 0 ? 'streak on' : 'streak'}>
+            {today.streak.current > 0 ? t('feed.streak', { n: today.streak.current }) : t('feed.noStreak')}
+          </span>
+          <span className="today-goal">
+            {today.today.done >= today.today.goal
+              ? t('feed.goalDone')
+              : t('feed.goal', { done: today.today.done, goal: today.today.goal })}
+            <span className="meter" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, (today.today.done / today.today.goal) * 100)}%` }} />
+            </span>
+          </span>
+        </Link>
+      )}
+
       <div className="chips filter">
         <button type="button" className={topicId === undefined ? 'chip on' : 'chip'} onClick={() => selectTopic(undefined)}>
-          {selectedNames.length > 0 ? 'Meus temas' : 'Todos'}
+          {selectedNames.length > 0 ? t('feed.myTopics') : t('common.all')}
         </button>
         {topics.map((topic) => (
           <button
@@ -118,7 +141,7 @@ export function FeedPage() {
         ))}
       </div>
       {topicId === undefined && selectedNames.length > 0 && (
-        <p className="hint">Mostrando: {selectedNames.join(', ')}.</p>
+        <p className="hint">{t('feed.showing', { topics: selectedNames.join(', ') })}</p>
       )}
 
       {fetchMessage && <p className="notice">{fetchMessage}</p>}
@@ -126,7 +149,7 @@ export function FeedPage() {
 
       {!loading && articles.length === 0 && !error && (
         <div className="card muted">
-          <p>Nenhum artigo ainda. Clique em “Buscar notícias agora” ou cole um artigo.</p>
+          <p>{t('feed.empty')}</p>
         </div>
       )}
 
@@ -135,25 +158,25 @@ export function FeedPage() {
           <li key={article.id} className="card article-card">
             <div className="article-meta">
               <span>{article.sourceName}</span>
-              {article.publishedAt && <span>{formatDate(article.publishedAt)}</span>}
+              {article.publishedAt && <span>{date(article.publishedAt)}</span>}
               <span className={article.contentLevel === 'FULL' ? 'badge' : 'badge warn'}>
-                {article.contentLevel === 'FULL' ? 'Texto completo' : 'Só resumo'}
+                {article.contentLevel === 'FULL' ? t('feed.full') : t('feed.summaryOnly')}
               </span>
             </div>
             <h2>
               <Link to={`/artigos/${article.id}`}>{article.title}</Link>
             </h2>
             {article.summary && <p className="article-summary">{article.summary}</p>}
-            {article.author && <p className="hint">Por {article.author}</p>}
+            {article.author && <p className="hint">{t('common.by', { name: article.author })}</p>}
           </li>
         ))}
       </ul>
 
-      {loading && <p className="hint">Carregando...</p>}
+      {loading && <p className="hint">{t('common.loading')}</p>}
       {!loading && page + 1 < totalPages && (
         <div className="actions center">
           <button type="button" className="secondary" onClick={loadMore}>
-            Carregar mais
+            {t('common.loadMore')}
           </button>
         </div>
       )}

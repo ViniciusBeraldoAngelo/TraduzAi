@@ -114,6 +114,32 @@ class GeminiTranslationEvaluatorTest {
     }
 
     @Test
+    void wholeArticleAsksForMoreErrorsAndKeepsThemAboveTheParagraphLimit() {
+        StringBuilder errors = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            errors.append(i == 0 ? "" : ",").append("{\"type\":\"ARTICLE\",\"excerpt\":\"o\",\"correction\":\"a\",")
+                    .append("\"explanation\":\"Erro ").append(i).append(".\"}");
+        }
+        modelOutputs.add("{\"score\":6,\"errors\":[" + errors + "],\"suggestedTranslation\":\"A.\\n\\nB.\",\"vocabulary\":[]}");
+
+        Evaluation evaluation = evaluator.evaluate(new EvaluationRequest(TranslationDirection.EN_PT,
+                "First.\n\nSecond.", null, "Primeiro.\n\nSegundo.", true));
+
+        assertThat(evaluation.errors()).hasSize(12);
+        assertThat(evaluation.suggestedTranslation()).isEqualTo("A.\n\nB.");
+        assertThat(requestBodies.getFirst()).contains("ARTIGO INTEIRO", "\"maxItems\":12");
+    }
+
+    @Test
+    void paragraphEvaluationKeepsTheShortLimits() {
+        modelOutputs.add("{\"score\":9,\"errors\":[],\"suggestedTranslation\":\"x\",\"vocabulary\":[]}");
+
+        evaluator.evaluate(new EvaluationRequest(TranslationDirection.EN_PT, "A.", null, "A."));
+
+        assertThat(requestBodies.getFirst()).doesNotContain("ARTIGO INTEIRO").contains("\"maxItems\":6");
+    }
+
+    @Test
     void retriesWhenTheApiIsOverloaded() {
         statuses.add(new int[] {429});
         statuses.add(new int[] {503});
