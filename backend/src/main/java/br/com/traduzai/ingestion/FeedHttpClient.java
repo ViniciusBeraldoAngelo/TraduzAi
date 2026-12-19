@@ -16,19 +16,29 @@ import org.springframework.stereotype.Component;
 public class FeedHttpClient {
 
     static final int MAX_FEED_BYTES = 5 * 1024 * 1024;
-    private static final String USER_AGENT = "TraduzAi/0.1 (app pessoal de estudo de inglês)";
+    /** Só ASCII: cabeçalhos HTTP com acento são recusados por vários servidores e CDNs. */
+    static final String USER_AGENT =
+            "TraduzAi/0.1 (personal English study app; +https://github.com/ViniciusBeraldoAngelo/TraduzAi)";
 
     private final HttpClient client = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .proxy(ProxySelector.getDefault())
             .build();
+
+    /** Algumas exceções de rede vêm sem mensagem: usa o nome da exceção no lugar. */
+    static String describe(Exception ex) {
+        String message = ex.getMessage();
+        return message == null || message.isBlank() ? ex.getClass().getSimpleName() : message;
+    }
 
     public byte[] download(String url) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(20))
                 .header("User-Agent", USER_AGENT)
                 .header("Accept", "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8")
+                .header("Accept-Language", "en")
                 .GET()
                 .build();
         try {
@@ -44,7 +54,7 @@ public class FeedHttpClient {
                 return bytes;
             }
         } catch (IOException ex) {
-            throw new FeedFetchException("Não foi possível acessar o feed: " + ex.getMessage(), ex);
+            throw new FeedFetchException("Não foi possível acessar o feed (" + describe(ex) + ")", ex);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new FeedFetchException("Busca do feed interrompida", ex);

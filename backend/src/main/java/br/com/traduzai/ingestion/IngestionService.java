@@ -92,6 +92,7 @@ public class IngestionService {
             items = provider.fetchLatest(source);
         } catch (RuntimeException ex) {
             log.warn("Falha ao buscar a fonte {} ({}): {}", source.getName(), source.getEndpoint(), ex.getMessage());
+            log.debug("Detalhe da falha na fonte {}", source.getName(), ex);
             markFetched(source.getId());
             String message = ex instanceof FeedFetchException ? ex.getMessage() : "Erro inesperado ao ler o feed";
             return IngestionResult.failure(source.getId(), source.getName(), message);
